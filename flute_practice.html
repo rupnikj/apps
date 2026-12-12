@@ -49,7 +49,7 @@ svg#staff{display:block;margin:0 auto;max-width:none}
 .head{fill:var(--paper-ink)}
 .head.hollow{fill:var(--paper);stroke:var(--paper-ink);stroke-width:1.8}
 .stem{stroke:var(--paper-ink);stroke-width:1.4}
-.beam,.flag,.dot,.rest{fill:var(--paper-ink)}
+.beam,.flag,.dot,.rest,.tie{fill:var(--paper-ink)}
 .rest-stroke{fill:none;stroke:var(--paper-ink);stroke-linecap:round;stroke-linejoin:round}
 .acc,.clef,.tsig{fill:var(--paper-ink)}
 .tsig{font-family:Georgia,"Times New Roman",serif;font-weight:700}
@@ -440,7 +440,7 @@ const CORE = (() => {
     for(let i=0;i<evs.length;i++){ const e=evs[i]; if(e.rest) continue;
       if(e.beam===1 && evs[i+1] && evs[i+1].beam===2 && !evs[i+1].rest){ const avg=(e.note.step+evs[i+1].note.step)/2; e.stemUp = evs[i+1].stemUp = avg<6; }
       else if(e.beam!==2) e.stemUp = e.note.step<6; }
-    return {events:evs, systems, width:Math.round(width), height: systems.length*sysH + (hasLyr?1.5:0.5)*sp, sp, bpb:phrase.bpb, key, keyX: 4.2*sp+0.4*sp, keySteps: key>0 ? KEY_STEPS.sharp.slice(0,key) : key<0 ? KEY_STEPS.flat.slice(0,-key) : []};
+    return {events:evs, systems, width:Math.round(width), height: systems.length*sysH + (hasLyr?1.5:0.5)*sp, sp, bpb:phrase.bpb, ts: phrase.ts || [phrase.bpb, 4], key, keyX: 4.2*sp+0.4*sp, keySteps: key>0 ? KEY_STEPS.sharp.slice(0,key) : key<0 ? KEY_STEPS.flat.slice(0,-key) : []};
   }
 
   // ---- YIN pitch detection ----
@@ -490,6 +490,7 @@ const CORE = (() => {
       else if(silent/n>=0.7) status='miss';
       else status='wrong';
       const early = s-0.25*spb, late = s+Math.min(0.5*spb, dur*0.8);
+      if(ev.tied) return {i, status, frac, cents, offset:null, timing:'tie', played: (status!=='ok' && mode!=null) ? mode-transpose : null, n};   // held on: no new attack expected
       let onset=null; for(const t of onsets){ if(t>=early && t<=late && (onset==null || Math.abs(t-s)<Math.abs(onset-s))) onset=t; }
       let timing='onset', offset=null;
       if(onset!=null) offset = onset-s;
@@ -527,7 +528,7 @@ const T_ALL = {
 en: {
   title:'Recorder practice', m_explore:'Explore', m_flash:'Flashcards', m_echo:'Echo', m_ear:'By ear', m_sight:'Sight-read', m_songs:'Songs', m_long:'Long tones',
   help_songs:'Pick a song: count-in, then play it in tempo. The text below is the song – edit it to fix a note or write your own.',
-  songs:'Song', custom_song:'Custom', song_help:'Notation: note + length, e.g. c2h a1q h1e g1w (w = whole, h = half, q = quarter, e = eighth, s = sixteenth, add . for dotted), rests rq rh, lyrics after a colon (c2h:Le-), bars with |, time signature first (3/4, 6/4), key signature as 1# or 1b. Lowercase names are the Slovenian written ones (c1 = lowest note), uppercase are English sounding names as shown on screen (C5 = lowest note).', song_bad:(x)=>`cannot read "${x}"`, song_cross:(x)=>`"${x}" crosses a bar line`, song_dur:(x)=>`unsupported length in "${x}"`, song_range:(x)=>`"${x}" is outside the recorder range`, song_empty:'The song has no notes.',
+  songs:'Song', custom_song:'Custom', song_help:'Notation: note + length, e.g. c2h a1q h1e g1w (w = whole, h = half, q = quarter, e = eighth, s = sixteenth, add . for dotted), rests rq rh, lyrics after a colon (c2h:Le-), bars with |, a tie with ~ after the note (d1q.~ d1q), time signature first (3/4, 6/4, 6/8), key signature as 1# or 1b. Lowercase names are the Slovenian written ones (c1 = lowest note), uppercase are English sounding names as shown on screen (C5 = lowest note).', song_bad:(x)=>`cannot read "${x}"`, song_cross:(x)=>`"${x}" crosses a bar line`, song_dur:(x)=>`unsupported length in "${x}"`, song_range:(x)=>`"${x}" is outside the recorder range`, song_empty:'The song has no notes.',
   mic_on:'mic on', mic_off:'mic off – asked for when you press Start', mic_err:'No microphone access. Allow it in the browser and press Start again.', helpbox:'Help & keys',
   help_explore:'Play anything – the note you play appears on the staff. Good for testing fingerings.',
   help_flash:'One note is shown. Play it – no time pressure. When the pitch is right, the next card appears.',
@@ -570,7 +571,7 @@ en: {
 sl: {
   title:'Vaja za kljunasto flavto', m_explore:'Raziskuj', m_flash:'Kartice', m_echo:'Ponavljanje', m_ear:'Po posluhu', m_sight:'Z lista', m_songs:'Pesmi', m_long:'Dolgi toni',
   help_songs:'Izberi pesem: odštevanje, nato jo zaigraj v tempu. Besedilo spodaj je pesem – uredi ga, če je kak ton napačen, ali napiši svojo.',
-  songs:'Pesem', custom_song:'Lastna', song_help:'Zapis: ton + dolžina, npr. c2h a1q h1e g1w (w = cela, h = polovinka, q = četrtinka, e = osminka, s = šestnajstinka, pika . za podaljšanje), pavze rq rh, besedilo za dvopičjem (c2h:Le-), takti z |, taktovski način na začetku (3/4, 6/4), predznaki kot 1# ali 1b. Male črke so slovenska zapisana imena (c1 = najnižji ton), velike angleška zveneča imena, kot na zaslonu (C5 = najnižji ton).', song_bad:(x)=>`ne razumem „${x}“`, song_cross:(x)=>`„${x}“ sega čez taktnico`, song_dur:(x)=>`nepodprta dolžina v „${x}“`, song_range:(x)=>`„${x}“ je izven obsega flavte`, song_empty:'Pesem nima tonov.',
+  songs:'Pesem', custom_song:'Lastna', song_help:'Zapis: ton + dolžina, npr. c2h a1q h1e g1w (w = cela, h = polovinka, q = četrtinka, e = osminka, s = šestnajstinka, pika . za podaljšanje), pavze rq rh, besedilo za dvopičjem (c2h:Le-), takti z |, vezaj z ~ za tonom (d1q.~ d1q), taktovski način na začetku (3/4, 6/4, 6/8), predznaki kot 1# ali 1b. Male črke so slovenska zapisana imena (c1 = najnižji ton), velike angleška zveneča imena, kot na zaslonu (C5 = najnižji ton).', song_bad:(x)=>`ne razumem „${x}“`, song_cross:(x)=>`„${x}“ sega čez taktnico`, song_dur:(x)=>`nepodprta dolžina v „${x}“`, song_range:(x)=>`„${x}“ je izven obsega flavte`, song_empty:'Pesem nima tonov.',
   mic_on:'mikrofon vklopljen', mic_off:'mikrofon izklopljen – zahteva se ob pritisku na Začni', mic_err:'Ni dostopa do mikrofona. Dovoli ga v brskalniku in znova pritisni Začni.', helpbox:'Pomoč in tipke',
   help_explore:'Zaigraj karkoli – zaigrani ton se prikaže na notnem črtovju. Dobro za preizkušanje prijemov.',
   help_flash:'Prikaže se ena nota. Zaigraj jo – brez časovnega pritiska. Ko je ton pravilen, se prikaže naslednja kartica.',
@@ -685,8 +686,10 @@ function click(at, accent, keep){
 // one click per y-note. The tempo slider stays the quarter-note tempo, so 6/8 clicks eighths, twice as fast as 6/4 at the same bpm.
 const metroFree={on:false, next:0, beat:0, timer:0, sched:[]};
 // "auto" follows whatever is on the staff: the song's metre in Songs, the exercise's Time elsewhere
-const metroBeats = () => S.metroBeats==='auto' ? ((currentPhrase && currentPhrase.bpb) || S.bpb || 4) : Math.max(1, +S.metroBeats||4);
-const metroStep = () => (60/S.bpm)*(4/(+S.metroUnit||4));
+// 'auto' follows the staff's metre; an x/8 song (6/8) clicks its eighths whatever the unit selector says
+const autoTs = () => S.metroBeats==='auto' && currentPhrase && currentPhrase.ts ? currentPhrase.ts : null;
+const metroBeats = () => autoTs() ? autoTs()[0] : S.metroBeats==='auto' ? ((currentPhrase && currentPhrase.bpb) || S.bpb || 4) : Math.max(1, +S.metroBeats||4);
+const metroStep = () => (60/S.bpm)*(4/(autoTs() ? autoTs()[1] : (+S.metroUnit||4)));
 function metroFreeStart(){ const ctx=ensureCtx(); ctx.resume(); if(run){ btnStop.click(); } metroFree.on=true; metroFree.next=ctx.currentTime+0.15; metroFree.beat=0; metroFree.sched=[]; metroFreeTick(); metroFree.timer=setInterval(metroFreeTick, 60); updateMetroBtn(); }
 function metroFreeStop(){ if(!metroFree.on) return; metroFree.on=false; clearInterval(metroFree.timer); metroFree.timer=0; setBeats(-1, metroBeats()); updateMetroBtn(); }
 function metroFreeTick(){ const ctx=A.ctx; while(metroFree.next < ctx.currentTime+0.25){ const b=metroFree.beat%metroBeats(); click(metroFree.next, b===0, true); metroFree.sched.push({t:metroFree.next, b}); metroFree.beat++; metroFree.next+=metroStep(); } if(metroFree.sched.length>64) metroFree.sched.splice(0,32); }
@@ -817,7 +820,7 @@ function renderStaff(layout){
     for(let i=0;i<5;i++) el('line',{x1:sys.x0,x2:sys.x1,y1:top+i*sp,y2:top+i*sp,class:'sline'},svg);
     drawClef(svg, sys.x0+0.5*sp, top, sp);
     layout.keySteps.forEach((st,i)=>{ el('text',{x:sys.x0+layout.keyX+i*1.1*sp, y:top+4*sp-(st-2)*sp/2, class:'acc','dominant-baseline':'central','font-size':2.0*sp},svg).textContent = layout.key>0?'♯':'♭'; });
-    if(sys.first && !layout.noTimeSig){ ['1','2'].forEach((_,i)=>{ el('text',{x:sys.tsX, y:top+(i?4:2)*sp-0.5, class:'tsig','font-size':2.9*sp,'text-anchor':'middle'},svg).textContent = i? '4' : String(layout.bpb); }); }
+    if(sys.first && !layout.noTimeSig){ ['1','2'].forEach((_,i)=>{ el('text',{x:sys.tsX, y:top+(i?4:2)*sp-0.5, class:'tsig','font-size':2.9*sp,'text-anchor':'middle'},svg).textContent = String(layout.ts[i]); }); }
     sys.bars.forEach((b,bi)=>{
       const isLast = si===layout.systems.length-1 && bi===sys.bars.length-1;
       if(isLast && layout.events.length && !layout.noTimeSig){ el('line',{x1:b.x1-0.9*sp,x2:b.x1-0.9*sp,y1:top,y2:top+4*sp,class:'barline'},svg); el('line',{x1:b.x1-0.25*sp,x2:b.x1-0.25*sp,y1:top,y2:top+4*sp,class:'barline thick'},svg); }
@@ -829,6 +832,9 @@ function renderStaff(layout){
     const e=evs[i]; const g=el('g',{class:'note','data-i':i},svg);
     if(e.beam===1 && evs[i+1] && evs[i+1].beam===2 && !evs[i+1].rest) drawBeam(g, e, evs[i+1], sp);
     drawEvent(g, e, sp);
+    const nx=evs[i+1];   // tie: an arc on the side away from the stem, to the next head (or to the system's end when it wraps)
+    if(e.tie && !e.rest){ const x1=e.x+0.8*sp, x2=(nx && nx.sys===e.sys ? nx.x : e.nextX+0.5*sp)-0.8*sp, s=e.stemUp?1:-1, y=e.y+s*0.75*sp, h=s*0.9*sp;
+      el('path',{d:`M${x1},${y} Q${(x1+x2)/2},${y+h} ${x2},${y} Q${(x1+x2)/2},${y+h*0.65} ${x1},${y} Z`, class:'tie'},g); }
     const lab=el('text',{x:e.x, y:e.top+7.3*sp, class:'nm','text-anchor':'middle','font-size':1.15*sp},g);
     if(!e.rest && S.showNames) lab.textContent=nm(e.note);
     if(e.lyric) el('text',{x:e.x, y:e.top+8.9*sp, class:'lyr','text-anchor':'middle','font-size':1.3*sp},g).textContent=e.lyric;
@@ -889,7 +895,7 @@ function colorItem(it, e){
 
 // ===== fingering (German system, soprano; thumb + holes 1-7; 0.5 = half-closed / pinched thumb) =====
 // Source: Mollenhauer "Deutsche Griffweise" chart; fis'' shown with hole 6 half-closed as in that chart
-const FING = {C4:[1,1,1,1,1,1,1,1], D4:[1,1,1,1,1,1,1,0], E4:[1,1,1,1,1,1,0,0], F4:[1,1,1,1,1,0,0,0], 'F#4':[1,1,1,1,0,1,1,1], G4:[1,1,1,1,0,0,0,0], A4:[1,1,1,0,0,0,0,0], Bb4:[1,1,0,1,1,0,0,0], B4:[1,1,0,0,0,0,0,0],
+const FING = {C4:[1,1,1,1,1,1,1,1], 'C#4':[1,1,1,1,1,1,1,.5], D4:[1,1,1,1,1,1,1,0], E4:[1,1,1,1,1,1,0,0], F4:[1,1,1,1,1,0,0,0], 'F#4':[1,1,1,1,0,1,1,1], G4:[1,1,1,1,0,0,0,0], A4:[1,1,1,0,0,0,0,0], Bb4:[1,1,0,1,1,0,0,0], B4:[1,1,0,0,0,0,0,0],
   C5:[1,0,1,0,0,0,0,0], 'C#5':[0,1,1,0,0,0,0,0], D5:[0,0,1,0,0,0,0,0], E5:[.5,1,1,1,1,1,0,0], F5:[.5,1,1,1,1,0,0,0], 'F#5':[.5,1,1,1,0,1,.5,0], G5:[.5,1,1,1,0,0,0,0], A5:[.5,1,1,0,0,0,0,0]};
 function hole(s, cx, cy, v){ el('circle',{cx,cy,r:5,class:v===1?'fc':'fl'},s); if(v===0.5) el('path',{d:`M${cx},${cy-5} A5,5 0 0 0 ${cx},${cy+5} Z`, class:'fc'},s); }
 // force: show even when the setting is off (used as a flashcard hint)
@@ -924,21 +930,24 @@ const SONGS = [
   // Zdravljica: the official score (Premrl) is in B flat; transposed up a tone to C so it sits on a C recorder.
   // The eighth note is the unit, as the user wrote it. Bars 1-6 follow their letters; the rest is reconstructed.
   {id:'zdravljica', title:'Zdravljica (himna)', by:'S. Premrl / F. Prešeren', text:'4/4 g1q | c2e. c2s h1e h1e a1q h1e h1e | g1e. g1s a1e a1e e1q f1q | g1h. g1q | c2q. c2e d2q e2q | e2q d2q c2q h1q | h1e a1e gis1e a1e d2q h1e a1e | g1h. rq | g1q a1q f1h | e1q g1q c2q. c2e | h1q. h1e a1q a1q | g1q fis1q g1h | g1q a1q f1h | e1q g1q c2q. c2e | c2q c2q c2q c2q | c2h h1q a1q | g1e f2e e2e d2e g2q h1q | c2h.'},
+  // From eight video screenshots (staff + letter labels, lowercase = low octave); 6/8 in G minor. Where a long note is followed by
+  // the next phrase's b¹ pickup, it is held 5 eighths (q.~q) so the pickup fits in its bar.
+  {id:'hedwig', title:'Hedwig\'s Theme', by:'J. Williams', text:'6/8 1b d1e | g1e. b1s a1e g1q d2e | c2q. a1q. | g1e. b1s a1e fis1q as1e | d1q.~ d1q d1e | g1e. b1s a1e g1q d2e | f2q e2e es2q a1e | es2e. d2s cis2e cis1q b1e | g1q.~ g1q b1e | d2q b1e d2q b1e | es2q d2e cis2q a1e | b1e. d2s cis2e cis1q d1e | d2q.~ d2q b1e | d2q b1e d2q b1e | f2q e2e es2q a1e | es2e. d2s cis2e cis1q b1e | g1h.'},
 ];
 const DUR={w:4, h:2, q:1, e:0.5, s:0.25};
 function parseSong(text){
   const errs=[]; const toks=(text||'').replace(/\|/g,' | ').trim().split(/\s+/).filter(Boolean);
-  let bpb=4, i=0, key=0;
-  while(i<toks.length){ if(/^[2-6]\/4$/.test(toks[i])){ bpb=+toks[i][0]; i++; } else if(/^[12][#b]$/.test(toks[i])){ key=(+toks[i][0])*(toks[i][1]==='#'?1:-1); i++; } else break; }
+  let bpb=4, i=0, key=0, ts=null;   // bpb counts quarters; x/8 metres keep their own numerator/denominator in ts
+  while(i<toks.length){ if(/^[2-6]\/4$/.test(toks[i])){ bpb=+toks[i][0]; ts=null; i++; } else if(/^(3|6|9|12)\/8$/.test(toks[i])){ const n=parseInt(toks[i]); bpb=n/2; ts=[n,8]; i++; } else if(/^[12][#b]$/.test(toks[i])){ key=(+toks[i][0])*(toks[i][1]==='#'?1:-1); i++; } else break; }
   const evs=[]; let bar=0, barPos=0;
   for(; i<toks.length; i++){
     const tk=toks[i];
     if(tk==='|'){ if(barPos>0){ bar++; barPos=0; } continue; }
-    const m=/^(?:(r)|([a-hA-H])(is|es|s|#|b)?([1-6]))([whqes])?(\.)?(?::(.*))?$/.exec(tk); if(!m){ errs.push(t('song_bad', tk)); continue; }
+    const m=/^(?:(r)|([a-hA-H])(is|es|s|#|b)?([1-6]))([whqes])?(\.)?(~)?(?::(.*))?$/.exec(tk); if(!m){ errs.push(t('song_bad', tk)); continue; }
     let d=DUR[m[5]||'q']; const dot=!!m[6]; if(dot) d*=1.5; if(!(d in {4:1,3:1,2:1,1.5:1,1:1,0.75:1,0.5:1,0.25:1})){ errs.push(t('song_dur', tk)); continue; }
     if(barPos>=bpb-1e-9){ bar++; barPos=0; }
     if(barPos+d > bpb+1e-9) errs.push(t('song_cross', tk));
-    const ev={d, dot, rest:!!m[1], startBeat:bar*bpb+barPos, bar, lyric:m[7]||'', flags: d<0.5 ? 2 : (d<1 ? 1 : 0)};
+    const ev={d, dot, rest:!!m[1], startBeat:bar*bpb+barPos, bar, lyric:m[8]||'', tie:!!m[7]&&!m[1], flags: d<0.5 ? 2 : (d<1 ? 1 : 0)};
     if(!ev.rest){
       const L=m[2], suf=m[3]||''; let li, acc=0, oct;
       if(L===L.toLowerCase()){ if(L==='h') li=6; else if(L==='b'){ li=6; acc=-1; } else li='cdefga'.indexOf(L); acc += (suf==='is'||suf==='#') ? 1 : (suf==='es'||suf==='s'||suf==='b') ? -1 : 0; oct=+m[4]+3; }
@@ -949,8 +958,10 @@ function parseSong(text){
     }
     evs.push(ev); barPos+=d;
   }
-  // beam pairs of eighths that start on the same beat
-  for(let k=0;k<evs.length-1;k++){ const a=evs[k], b=evs[k+1]; if(a.d===0.5 && b.d===0.5 && !a.rest && !b.rest && a.startBeat%1===0 && b.startBeat===a.startBeat+0.5){ a.beam=1; b.beam=2; a.flags=b.flags=0; k++; } }
+  // a tie only joins two heads of the same pitch; the second one (tied) is held on, not played again
+  evs.forEach((e,k)=>{ const nx=evs[k+1]; if(e.tie){ if(nx && !nx.rest && nx.note.midi===e.note.midi) nx.tied=true; else e.tie=false; } });
+  // beam pairs of eighths that start on the same beat (x/8 metres group in threes: left with flags)
+  for(let k=0;k<evs.length-1 && !ts;k++){ const a=evs[k], b=evs[k+1]; if(a.d===0.5 && b.d===0.5 && !a.rest && !b.rest && a.startBeat%1===0 && b.startBeat===a.startBeat+0.5){ a.beam=1; b.beam=2; a.flags=b.flags=0; k++; } }
   // A pickup (predtakt) is a short first bar. Right-align it: the pickup keeps its place at beat 0 and everything
   // after it slides back, so the first full bar follows immediately instead of after a bar of silence.
   const bars = evs.length ? evs[evs.length-1].bar+1 : 0;
@@ -959,7 +970,7 @@ function parseSong(text){
     const first=evs.reduce((a,e)=>a+(e.bar===0?e.d:0), 0);
     if(first>1e-9 && first<bpb-1e-9){ pickup=first; pad=bpb-first; for(const e of evs) if(e.bar>0) e.startBeat-=pad; }
   }
-  return {bpb, key, events:evs, bars, pickup, lenB: Math.max(0, bars*bpb-pad), errors:errs};
+  return {bpb, ts, key, events:evs, bars, pickup, lenB: Math.max(0, bars*bpb-pad), errors:errs};
 }
 function songById(id){ return SONGS.find(x=>x.id===id); }
 function songTitle(id){ return id==='custom' ? t('custom_song') : (songById(id)||{}).title || id; }
@@ -969,7 +980,7 @@ function renderSongSel(){ const sel=$('#songSel'); sel.innerHTML=''; SONGS.forEa
 function loadSong(fromText){
   stopRun(); const txt = fromText!=null ? fromText : songText(); if(fromText==null) $('#songText').value=txt;
   const p=parseSong(txt); $('#songErr').textContent=p.errors.join(' · '); const x=songById(S.song); $('#songMeta').textContent = x ? (x.by||'') : '';
-  currentPhrase={events:p.events, bpb:p.bpb, key:p.key, bars:Math.max(p.bars,1), pickup:p.pickup, lenB:p.lenB}; if(metroFree.on) metroFree.beat=0; refreshBeats(); lastResult=null; relayout(); hideResults(); setPhase('phase_idle'); targetEl.textContent='–'; renderFingering(null);
+  currentPhrase={events:p.events, bpb:p.bpb, ts:p.ts, key:p.key, bars:Math.max(p.bars,1), pickup:p.pickup, lenB:p.lenB}; if(metroFree.on) metroFree.beat=0; refreshBeats(); lastResult=null; relayout(); hideResults(); setPhase('phase_idle'); targetEl.textContent='–'; renderFingering(null);
 }
 
 // ===== state =====
@@ -1030,7 +1041,8 @@ function buildRun(o, t0, phrase=currentPhrase, layout=L){
   // pu = the pickup's length. A phase starts pu beats early so the pickup lands just before the first downbeat,
   // which keeps every click on the same grid as the count-in.
   const pu = phrase.pickup || 0;
-  const R={bpb, lenB, cin, lreps, pu, lb0: o.listen ? (after ? 0 : Math.max(0, cin-pu)) : null, cb0: after ? Math.max(0, lreps*lenB-pu) : 0,
+  const pl = phrase.ts && phrase.ts[1]===8 ? 0.5 : 1;   // pulse length in beats; ppb = pulses (clicks, beat dots) per bar
+  const R={bpb, pl, ppb:Math.round(bpb/pl), lenB, cin, lreps, pu, lb0: o.listen ? (after ? 0 : Math.max(0, cin-pu)) : null, cb0: after ? Math.max(0, lreps*lenB-pu) : 0,
     pb0: o.play ? Math.max(0, cin+lreps*lenB-pu) : null, tailB:o.tail||0, frames:[], heard:[], liveItems:[], layout, phrase, mode, liveIdx:0, keep:!!o.keep, opts:o, next:null, bpm:S.bpm,
     segs:[{b:0, t:t0, spb:60/S.bpm}],
     tob(b){ let sg=this.segs[0]; for(const g of this.segs){ if(g.b<=b) sg=g; else break; } return sg.t+(b-sg.b)*sg.spb; },
@@ -1045,9 +1057,11 @@ function buildRun(o, t0, phrase=currentPhrase, layout=L){
 // schedule clicks and tones for beats >= fromB (all of them for a fresh run; the remainder after a tempo change)
 function scheduleAudio(R, fromB){
   const ev=R.layout.events, tob=b=>R.tob(b);
-  const clicks=(b0,n)=>{ for(let i=0;i<n;i++){ const b=b0+i; if(b>=fromB) click(tob(b), i%R.bpb===0); } };
-  const tones=(b0,vol)=>{ for(const e of ev){ if(e.rest) continue; const gb=b0+e.startBeat; if(gb<fromB) continue; playTone(e.note.midi+S.transpose, tob(gb), (tob(gb+e.d)-tob(gb))*0.9, vol); } };
-  const pu=R.pu||0, beats=n=>Math.max(0, Math.ceil(n-pu));   // clicks sit on the downbeat grid, pu beats after a phase starts
+  // one click per pulse (R.pl beats: a quarter, or an eighth in x/8), accent on each bar's first
+  const clicks=(b0,n)=>{ const np=Math.round(n/R.pl); for(let i=0;i<np;i++){ const b=b0+i*R.pl; if(b>=fromB) click(tob(b), i%R.ppb===0); } };
+  // a tied note sounds once, for the length of the whole tie chain
+  const tones=(b0,vol)=>{ ev.forEach((e,k)=>{ if(e.rest || e.tied) return; const gb=b0+e.startBeat; if(gb<fromB) return; let d=e.d; for(let j=k; ev[j].tie && ev[j+1]; j++) d+=ev[j+1].d; playTone(e.note.midi+S.transpose, tob(gb), (tob(gb+d)-tob(gb))*0.9, vol); }); };
+  const pu=R.pu||0, beats=n=>Math.max(0, Math.ceil((n-pu)/R.pl-1e-9)*R.pl);   // clicks sit on the downbeat grid, pu beats after a phase starts
   if(R.cin) clicks(R.cb0, R.cin);
   if(R.lb0!=null){ if(S.metro) clicks(R.lb0+pu, beats(R.lreps*R.lenB)); for(let k=0;k<R.lreps;k++) tones(R.lb0+k*R.lenB, 0.28); }
   if(R.pb0!=null){
@@ -1069,7 +1083,7 @@ function swapPhrase(R){ currentPhrase=R.phrase; lastResult=null; hideResults(); 
 // options for the pass that follows R when looping: Listen repeats after one beat of silence; a played pass gets a count-in and keeps its colours
 function loopOpts(R){ return R.play0==null ? {countIn:false, listen:true, play:false, tail:1} : Object.assign(runOpts(), {countIn:true, keep:true}); }
 // which beat of the bar to light: with a pickup the first downbeat falls pu beats into the phrase
-function beatDot(beat, R){ const k=Math.floor(beat-(R.pu||0)); return ((k % R.bpb)+R.bpb) % R.bpb; }
+function beatDot(beat, R){ const k=Math.floor((beat-(R.pu||0))/R.pl+1e-9); return ((k % R.ppb)+R.ppb) % R.ppb; }
 function runTick(frame){
   if(!run) return; const R=run, now=A.ctx.currentTime; const b=R.beatAt(now);
   // schedule the next pass half a second early so it starts exactly where this one ends (no gap in the pulse):
@@ -1086,11 +1100,11 @@ function runTick(frame){
     if(R.phrase!==currentPhrase) swapPhrase(R);
     else if(R.keep && !(inCount && R.cb0===0)){ R.keep=false; lastResult=null; clearColors(); hideResults(); svg.classList.toggle('hide-notes', notesHidden()); }
   }
-  if(inCount){ setPhase('phase_count'); setBeats(Math.floor(b-R.cb0), R.bpb); return; }
-  if(inListen){ setPhase('phase_listen'); const beat=(b-R.lb0)%R.lenB; setBeats(beatDot(beat,R), R.bpb); if(R.phrase===currentPhrase) setPlayhead(beat,'listen'); else setPlayhead(null); return; }
+  if(inCount){ setPhase('phase_count'); setBeats(Math.floor((b-R.cb0)/R.pl+1e-9), R.ppb); return; }
+  if(inListen){ setPhase('phase_listen'); const beat=(b-R.lb0)%R.lenB; setBeats(beatDot(beat,R), R.ppb); if(R.phrase===currentPhrase) setPlayhead(beat,'listen'); else setPlayhead(null); return; }
   if(R.pb0!=null && now<R.playEnd+0.35){
     setPhase('phase_play'); const beat=b-R.pb0;
-    if(beat<R.lenB){ setBeats(beatDot(beat,R), R.bpb); setPlayhead(beat,'play'); }
+    if(beat<R.lenB){ setBeats(beatDot(beat,R), R.ppb); setPlayhead(beat,'play'); }
     if(now>=R.play0-0.3){ R.frames.push(frame); if(frame.midi!=null) R.heard.push({b:R.beatAt(frame.t)-R.pb0, w:frame.midi-S.transpose}); }
     liveScore(R, frame.t);
     if(frame.midi!=null && curIdx>=0) setGhost(frame.midi-S.transpose, curX+1.4*L.sp, curTop); else setGhost(null);
@@ -1107,7 +1121,7 @@ function liveScore(R, ft){
     const it=scoreEvent(evs, R.liveIdx, scoreOpts(R)); colorItem(it, e); R.liveItems.push(it); R.liveIdx++; }
 }
 function finalizeRun(){
-  const R=run; run=null; setPlayhead(null); setGhost(null); setBeats(-1,R.bpb); svg.classList.remove('hide-notes');
+  const R=run; run=null; setPlayhead(null); setGhost(null); setBeats(-1,R.ppb); svg.classList.remove('hide-notes');
   R.bpm=Math.round(Math.min(...R.segs.map(g=>60/g.spb)));  // slowest tempo of the pass counts for history and best-tempo
   // listen-only run: with Loop on, play it again after one beat of silence until Stop
   if(R.play0==null){ setPhase('phase_idle'); if(R.next && S.loop) adoptRun(R.next); else { stopAudio(); if(S.loop && R.listen0!=null) startRun(loopOpts(R)); } return; }
