@@ -143,6 +143,17 @@ footer{color:var(--muted);font-size:13px;line-height:1.5}
 footer b{color:var(--ink)}
 [hidden]{display:none!important}
 @media (max-width:640px){ .monitor{grid-template-columns:1fr 1fr} .big{font-size:28px} .tabs button{padding:8px 10px;font-size:14px} }
+#printArea{display:none}
+@page{size:A4 portrait;margin:14mm 15mm}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  html,body{background:#fff!important;color:#000}
+  #printArea{display:block!important;--paper:#fff;--paper-ink:#000;font-family:Georgia,'Times New Roman',serif}
+  #printArea h1{font-size:20pt;font-weight:600;text-align:center;margin:0 0 2pt}
+  #printArea .by{font-size:10pt;text-align:right;margin:0 0 8pt;font-style:italic}
+  #printArea svg{display:block;width:100%;height:auto;break-inside:avoid;page-break-inside:avoid}
+  #printArea .nm{fill:#000}
+}
 </style>
 </head>
 <body>
@@ -184,6 +195,7 @@ footer b{color:var(--ink)}
       <button id="btnNew" class="btn" data-i18n="btn_new">New</button>
       <button id="btnStop" class="btn ghost" data-i18n="btn_stop">Stop</button>
       <button id="metroBtn2" class="btn ghost">▶ Metronome</button>
+      <button id="btnPrint" class="btn ghost" data-i18n="btn_print">Print</button>
     </div>
     <div id="msg" class="msg"></div>
     <div id="unlock" class="unlock" hidden></div>
@@ -277,6 +289,7 @@ footer b{color:var(--ink)}
     <div id="foot" class="helptext"></div>
   </details>
 </main>
+<div id="printArea" hidden></div>
 <script id="core">
 // ===== CORE: pure logic, no DOM (testable in Node) =====
 const CORE = (() => {
@@ -540,7 +553,7 @@ en: {
   int_step:'steps only', int_third:'up to a third', int_fifth:'up to a fifth', int_any:'any',
   countin:'Count-in', metro:'Metronome', metro_auto:'auto', ladder:'Tempo ladder', playalong:'Play along quietly (headphones!)', hide:'Hide the notes', autonext:'Auto-continue', loop:'Loop (repeat after a count-in)',
   hint_after:'Show the note name after', never:'never', duration:'Duration',
-  btn_new:'New', btn_listen:'Listen', btn_hear:'Hear it', btn_play:'Play', btn_stop:'Stop', btn_start:'Start', btn_next:'Next card',
+  btn_new:'New', btn_print:'Print', btn_listen:'Listen', btn_hear:'Hear it', btn_play:'Play', btn_stop:'Stop', btn_start:'Start', btn_next:'Next card',
   target:'Target', heard:'Heard', level:'Level', beat:'Beat', view_staff:'Staff', view_both:'Staff + Hero', view_hero:'Hero', precision:(ms)=>`precision ±${ms} ms`, hero_scroll:'scroll / drag to review',
   results:'Result', reset:'Reset progress', reset_hint:'Forgets how well each note went (used for unlocking levels and for choosing weaker notes more often).',
   settings:'Settings', instrument:'Instrument', inst_sop:'Soprano / sopranino (sounds an octave higher)', inst_alt:'Alto / tenor (sounds as written)',
@@ -583,7 +596,7 @@ sl: {
   int_step:'samo koraki', int_third:'do terce', int_fifth:'do kvinte', int_any:'poljubno',
   countin:'Odštevanje', metro:'Metronom', metro_auto:'samodejno', ladder:'Tempo lestev', playalong:'Tiho predvajaj zraven (slušalke!)', hide:'Skrij note', autonext:'Samodejno naprej', loop:'Zanka (ponovi po odštevanju)',
   hint_after:'Pokaži ime note po', never:'nikoli', duration:'Trajanje',
-  btn_new:'Novo', btn_listen:'Poslušaj', btn_hear:'Zaigraj mi', btn_play:'Igraj', btn_stop:'Stop', btn_start:'Začni', btn_next:'Naslednja kartica',
+  btn_new:'Novo', btn_print:'Natisni', btn_listen:'Poslušaj', btn_hear:'Zaigraj mi', btn_play:'Igraj', btn_stop:'Stop', btn_start:'Začni', btn_next:'Naslednja kartica',
   target:'Cilj', heard:'Zaigrano', level:'Glasnost', beat:'Doba', view_staff:'Note', view_both:'Note + Hero', view_hero:'Hero', precision:(ms)=>`natančnost ±${ms} ms`, hero_scroll:'pomikaj za pregled',
   results:'Rezultat', reset:'Ponastavi napredek', reset_hint:'Pozabi, kako je šel vsak ton (uporablja se za odklepanje stopenj in pogostejše ponavljanje šibkejših tonov).',
   settings:'Nastavitve', instrument:'Inštrument', inst_sop:'Sopran / sopranino (zveni oktavo višje)', inst_alt:'Alt / tenor (zveni, kot je zapisano)',
@@ -1006,6 +1019,34 @@ function relayout(){
   L.noTimeSig=centered; renderStaff(L); if(!hero.hidden) drawHero(A.ctx ? A.ctx.currentTime : 0);
   if(lastResult) applyResultColors(lastResult);
   svg.classList.toggle('hide-notes', notesHidden() && !lastResult && (run!=null || mode==='ear'));
+}
+// Print (A4): lay the phrase out at the printable width (180 mm ~ 680 px), cut it into one svg per system so a page break
+// never splits a staff, then put the live staff back. Names/lyrics follow the screen settings; result colours are left out.
+function printSheet(){
+  if(!currentPhrase || !currentPhrase.events.length) return;
+  const PW=680, lay=layoutPhrase(currentPhrase, {sp:10, width:PW, maxBars:4, center:false, noTimeSig:false, full:false});
+  renderStaff(lay); svg.classList.remove('hide-notes');
+  const area=$('#printArea'); area.innerHTML='';
+  const title = mode==='songs' ? songTitle(S.song) : t('m_'+mode);
+  const h=document.createElement('h1'); h.textContent=title; area.appendChild(h);
+  const x=mode==='songs' ? songById(S.song) : null; const by=document.createElement('div'); by.className='by'; by.textContent=x ? (x.by||'') : ''; area.appendChild(by);
+  // the 𝄞 glyph is a font character; printing to PDF may fall back to a different font, so print uses a picture of it
+  let clefImg=null;
+  try{ const S2=400, cv=document.createElement('canvas'), g=cv.getContext('2d'); g.font=`${S2}px ${CLEF_FONT}`; const m=g.measureText('\u{1D11E}');
+    const asc=m.actualBoundingBoxAscent, dsc=m.actualBoundingBoxDescent, lf=m.actualBoundingBoxLeft, rt=m.actualBoundingBoxRight;
+    if(asc+dsc>S2*0.2){ cv.width=Math.ceil(lf+rt)+4; cv.height=Math.ceil(asc+dsc)+4; g.font=`${S2}px ${CLEF_FONT}`; g.fillStyle='#000'; g.fillText('\u{1D11E}', lf+2, asc+2);
+      clefImg={url:cv.toDataURL('image/png'), left:(lf+2)/S2, asc:(asc+2)/S2, w:cv.width/S2, h:cv.height/S2}; } }catch(e){ clefImg=null; }
+  const sp=lay.sp, sysH=lay.systems.length>1 ? lay.systems[1].top-lay.systems[0].top : lay.height;
+  lay.systems.forEach(sys=>{
+    const c=svg.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('class');
+    c.querySelectorAll('.playhead,.ghost').forEach(n=>n.remove());
+    if(clefImg) c.querySelectorAll('text.clef').forEach(te=>{ const px=+te.getAttribute('font-size'), x=+te.getAttribute('x'), y=+te.getAttribute('y');
+      te.replaceWith(el('image',{href:clefImg.url, x:x-clefImg.left*px, y:y-clefImg.asc*px, width:clefImg.w*px, height:clefImg.h*px})); });
+    const y0=sys.top-3.5*sp; c.setAttribute('viewBox', `0 ${y0} ${PW} ${sysH}`); c.setAttribute('width', PW); c.setAttribute('height', sysH);
+    area.appendChild(c);
+  });
+  relayout();
+  window.print();
 }
 function genPhrase(){ return generatePhrase({pool:poolNotes(), cells:S.cells, bpb:S.bpb, bars:S.bars, maxInt:S.maxInt, sync:S.sync, weakness:weaknessMap()}); }
 function layoutFor(phrase){ return layoutPhrase(phrase, {sp:SPX(), width:staffWrap.clientWidth-10, maxBars:S.maxBars, center:false, noTimeSig:false, full: mode==='ear'}); }
@@ -1477,7 +1518,7 @@ function applyMode(){
   // the metronome's own time signature is always available; its button and tempo slider only where the action row has none
   $('#metroBtn').hidden = $('#lMetroBpm').hidden = timed||songs;
   heroLast=null; updateView(); refreshBeats(); show('#gLong', mode==='long'); show('#lPlayAlong', mode==='sight'||songs); show('#lHide', mode==='echo');
-  btnNew.hidden=!timed; btnListen.hidden=!(timed || songs || mode==='flash'); btnPlay.hidden = mode==='explore' && A.micOn; btnStop.hidden = mode==='explore'; $('#metroBtn2').hidden=!(timed||songs);
+  btnNew.hidden=!timed; btnListen.hidden=!(timed || songs || mode==='flash'); btnPlay.hidden = mode==='explore' && A.micOn; btnStop.hidden = mode==='explore'; $('#metroBtn2').hidden=!(timed||songs); $('#btnPrint').hidden=!(songs || mode==='sight' || mode==='echo');
   trail.hidden = !(mode==='explore'||mode==='long'); $('#poolHint').textContent = mode==='long' ? t('choose_note') : ''; $('#longNav').hidden = mode!=='long';
   updateButtonLabels(); renderPool(); hideResults(); renderRecent(); unlockEl.hidden=true; setMsg(''); targetEl.textContent='–'; renderFingering(null);
   if(mode==='explore'){ setStaffEmpty(); setPhase('phase_explore'); trailBuf.length=0; drawTrail(A.ctx? A.ctx.currentTime : 0); }
@@ -1531,6 +1572,7 @@ function setLang(l){
 }
 $$('#tabs button').forEach(b=>b.onclick=()=>{ S.mode=b.dataset.mode; applyMode(); });
 btnNew.onclick=()=>newPhrase();
+$('#btnPrint').onclick=()=>printSheet();
 btnListen.onclick=()=>{ if(mode==='flash') flashHear(); else startRun({countIn:false, listen:true, play:false}); };
 btnPlay.onclick=async()=>{
   if(mode==='explore'){ if(!A.micOn) await startMic(); return; }
